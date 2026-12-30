@@ -2,7 +2,9 @@
 
 ## Guiding approach
 
-Build the unified workspace incrementally. Preserve the existing testing frontend as the initial source of usable product capability, while shaping its architecture into the single frontend for the broader workspace.
+Build the unified workspace incrementally. Preserve the existing testing frontend as the initial source of usable product capability, while shaping its accepted workflows into the single React frontend for the broader workspace.
+
+The approved frontend baseline is React + TypeScript + Vite, with React Router, TanStack Query, shadcn/ui, and Tailwind CSS. Use Vitest and Playwright for frontend verification. Zustand remains optional and should be added only for a demonstrated client-state need. Next.js is not part of the current baseline because the workspace is an API-backed application and does not currently require server rendering or SEO.
 
 This roadmap describes direction, not a claim that listed features already exist. Scope may change as repository and integration constraints become clear.
 
@@ -12,17 +14,18 @@ This roadmap describes direction, not a claim that listed features already exist
 - [x] Define the unified workspace product vision.
 - [x] Define frontend responsibilities and repository boundaries.
 - [x] Establish initial contribution and licensing guidance.
+- [x] Select the frontend technology baseline: React + TypeScript + Vite + shadcn/ui + Tailwind CSS.
 - [ ] Inspect and inventory the existing testing frontend.
-- [ ] Confirm the migration baseline and technical stack from actual source code.
+- [ ] Confirm the migration baseline and workflow acceptance criteria from actual source code.
 
 ## Phase 1 — Unified frontend foundation
 
-- [ ] Establish application bootstrap, routing, layout, and navigation.
-- [ ] Establish shared UI foundations, design tokens, and accessibility conventions.
+- [ ] Establish the Vite/React/TypeScript application bootstrap, routing, layout, and navigation.
+- [ ] Establish Tailwind configuration, design tokens, shadcn/ui component conventions, and accessibility standards.
 - [ ] Establish project/workspace context.
-- [ ] Establish API client conventions, error handling, and environment configuration.
-- [ ] Establish frontend unit, integration, and build verification.
-- [ ] Migrate or adapt existing testing experiences without losing working behavior.
+- [ ] Establish typed API client conventions, error handling, and environment configuration.
+- [ ] Establish frontend unit, integration, build, and browser verification.
+- [ ] Define the migration approach for accepted testing experiences without losing working behavior.
 
 ## Phase 2 — Testing and quality experience
 
@@ -30,6 +33,7 @@ This roadmap describes direction, not a claim that listed features already exist
 - [ ] Present test assets, execution, results, defects, and evidence.
 - [ ] Make status and evidence semantics explicit.
 - [ ] Support navigation from defects to related test runs and available code-change references.
+- [ ] Complete migration of the accepted testing workflows from quality-engineering-platform.
 
 ## Phase 3 — Development collaboration experience
 
