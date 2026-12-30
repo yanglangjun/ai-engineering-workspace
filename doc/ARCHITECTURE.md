@@ -138,7 +138,7 @@ The current product baseline is intentionally narrow:
 - ChatGPT Web and Claude Code are the current AI work endpoints. The model/API configured underneath Claude Code may change; the collaboration contract should not depend on a particular model vendor.
 - WSL/Linux is the current local execution environment for Claude Code and related development/verification workflows.
 - Core product workflows should work without a cloud server. Hosted services may be considered later only when a concrete need justifies their cost and operational burden.
-- The current workflow uses the user's existing ChatGPT Web access and model API configuration; it does not require ChatGPT API access or a separately operated model gateway.
+- The current workflow uses the user's existing ChatGPT Web access through an external link; it does not require ChatGPT API access or a separately operated model gateway. The first integration does not add separate ChatGPT role pages or a replacement chat interface.
 - Keep deterministic state management, task transitions, event handling, commit association, repeatable checks, and evidence indexing in software rather than spending tokens on avoidable model calls.
 
 These constraints describe the current product model. Any expansion must be driven by demonstrated user needs, not speculative generality.
@@ -156,3 +156,12 @@ The frontend may be open source while backend engines, deployments, data, or hos
 For a proposed architectural component or integration, evaluate whether it expands an individual's end-to-end delivery capability, whether it reuses existing tools before duplicating them, whether it preserves local execution and independent participant environments, whether its coordination data has clear ownership and conflict semantics, and whether its ongoing token, infrastructure, and maintenance costs are justified.
 
 Do not introduce distributed infrastructure, generic provider adapters, agent registries, or autonomous orchestration layers without a concrete workflow that needs them.
+
+
+## 13. Current AI workflow and integration boundary
+
+ChatGPT Web is the primary design/development collaborator. The first Workspace integration is an official external link opened in a new tab; the frontend does not embed or replace ChatGPT's chat UI, inject prompts into its session, require ChatGPT API access, or create separate ChatGPT role pages. Context continuity is provided through versioned Git artifacts and generated startup packages, with explicit user handoff into ChatGPT Web.
+
+Claude Code is reserved for independent AI-assisted testing and acceptance. QEP initiates a test task manually; QE Collaboration coordinates it; qe-monitor runs the local Agent runtime and returns evidence. The task's four essential inputs are repository address, branch name, target commit SHA, and snapshotted test prompt. The exact commit SHA is authoritative for checkout.
+
+The workspace coordinates the complete human-in-the-loop workflow but must not claim direct programmatic control over ChatGPT Web. See [AI Development and Quality Workflow](AI_DEVELOPMENT_AND_QUALITY_WORKFLOW.md).

@@ -32,7 +32,7 @@ The product supports solo work and multi-person collaboration without requiring 
 - Collaboration shares the necessary project context, task ownership, status, dependencies, GitHub references, verification summaries, evidence references, and decisions.
 - Participants do not need to share local workspaces or upload every local log and file.
 - GitHub is the only code-hosting integration target in the current product model.
-- ChatGPT Web and Claude Code are the current AI work endpoints. The model/API configured underneath Claude Code may change.
+- ChatGPT Web is the primary design and development collaborator. Claude Code, invoked by the local qe-monitor runtime, is reserved for independent AI-assisted testing and acceptance. The model/API configured underneath Claude Code may change.
 - Core workflows should not require a cloud server.
 
 The product prioritizes low token consumption, low human coordination time, low infrastructure cost, and low maintenance burden.
@@ -80,3 +80,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
+
+
+## Current AI workflow
+
+ChatGPT Web remains the primary design and development collaborator and is integrated initially as an external link opened in a new tab. The workspace does not replace its chat interface, require ChatGPT API access, or create separate ChatGPT role pages in the first phase. Claude Code is used for independent AI-assisted testing and acceptance through the local qe-monitor runtime. QEP is the manual test-task entry point; QE Collaboration coordinates tasks; GitHub preserves code and engineering history.
+
+See [AI Development and Quality Workflow](doc/AI_DEVELOPMENT_AND_QUALITY_WORKFLOW.md) for the approved workflow direction and task-input contract.

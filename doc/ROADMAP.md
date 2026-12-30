@@ -102,3 +102,17 @@ This phase depends on a future requirements capability. Until then, requirements
 ## Prioritization test
 
 Prioritize work that materially expands an individual's ability to deliver software, improves reliability or traceability, reduces coordination or total cost, and cannot be adequately supplied by an existing tool. Avoid speculative infrastructure and generic abstractions without a demonstrated workflow need.
+
+
+## Current workflow integration priorities
+
+Before expanding AI orchestration, prioritize the following sequence:
+
+1. Add the official ChatGPT Web external link to the unified Workspace navigation; open it in a new tab.
+2. Generate a project startup package bound to a fixed repository/commit and approved context artifacts; keep the user handoff explicit.
+3. Add QEP's manual Claude test-task entry using repository address, branch, target commit SHA, and test prompt.
+4. Finalize QE Collaboration task registration and local qe-monitor dispatch contracts.
+5. Evaluate Claude Agent SDK behind the local runtime only after a focused compatibility/security spike.
+6. Present execution status, test verdict, report, evidence, and final human decision in the workspace.
+
+Do not prioritize ChatGPT API integration, a replacement chat UI, or role-specific ChatGPT pages in the first phase.

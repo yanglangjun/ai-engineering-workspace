@@ -102,3 +102,10 @@ Self-improvement must not mean unrestricted self-modification. Changes to archit
 The workspace should progressively make it possible for one person to enter a project once and work across engineering domains; delegate suitable specialist work to AI; coordinate tasks and tools with minimal overhead; navigate from a defect to related test evidence, code changes, tasks, and eventually requirements; understand what AI proposed and what tools actually executed; and add professional capabilities without fragmenting the user experience.
 
 The ultimate measure is not the number of agents or AI features. It is whether an individual can reliably deliver more complete, higher-quality software with less coordination overhead and lower total cost.
+
+
+## 11. Current AI collaboration decision
+
+ChatGPT Web remains the primary design and development collaborator. Its first Workspace integration is a simple official external link opened in a new tab. The initial product does not replace ChatGPT's chat interface, require ChatGPT API access, or split ChatGPT into multiple role-specific entry points.
+
+Claude Code is used for independent AI-assisted testing and acceptance through the local qe-monitor runtime. QEP is the manual task initiation surface; QE Collaboration owns task coordination; GitHub remains the source of code and engineering history. The product target is a human-in-the-loop closed workflow, not unsupported full control of an external ChatGPT Web session.
