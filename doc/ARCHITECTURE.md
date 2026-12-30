@@ -6,7 +6,23 @@ This repository owns the single user-facing frontend of AI Engineering Workspace
 
 The frontend presents workflows and coordinates backend capabilities. It does not own domain rules or duplicate backend business logic.
 
-## 2. Logical architecture
+## 2. Frontend technology baseline
+
+The approved frontend baseline is:
+
+- React + TypeScript for the application UI and type system.
+- Vite for local development, bundling, and frontend build tooling.
+- React Router for client-side routing.
+- TanStack Query for server-state fetching, caching, synchronization, and mutations.
+- shadcn/ui for the shared component foundation, with Tailwind CSS for styling and design tokens.
+- Vitest for unit/component tests and Playwright for browser-level acceptance tests.
+- Zustand only when a concrete cross-route client-state need justifies it; do not add it by default.
+
+This is a client-rendered application backed by professional backend APIs. Next.js is not the selected baseline: server rendering, SEO, and a Next.js-owned server layer are not current product requirements. Revisit that decision only if product requirements materially change.
+
+shadcn/ui components are owned as source within this repository. Establish shared wrappers and conventions where consistency is needed; avoid copying ad hoc variants across domain modules. Use specialist libraries for capabilities that shadcn/ui does not provide by itself, such as advanced data grids, charts, code editing, or workflow visualization, and document those choices when introduced.
+
+## 3. Logical architecture
 
 ```text
 AI Engineering Workspace
@@ -40,20 +56,20 @@ AI Engineering Workspace
 
 This is a logical architecture, not a mandate to deploy every box as a separate microservice. Deployment topology and data ownership remain with the relevant backend design.
 
-## 3. Frontend responsibilities
+## 4. Frontend responsibilities
 
-The frontend owns the unified application shell, navigation, layouts, interaction conventions, project-context presentation, shared UI components, frontend state, domain-module presentation, API client integration, frontend-facing error handling, cross-domain views assembled from documented contracts, and display of execution status and evidence.
+The frontend owns the unified application shell, navigation, layouts, interaction conventions, project-context presentation, shared UI components and design tokens, frontend state, domain-module presentation, API client integration, frontend-facing error handling, cross-domain views assembled from documented contracts, and display of execution status and evidence.
 
 The frontend does not own canonical business rules, authoritative task/test/defect/requirements state, secret credentials, AI execution or CI orchestration, or final authorization for sensitive backend actions.
 
-## 4. Module boundaries
+## 5. Module boundaries
 
 The codebase should be organized around a shared workspace foundation and domain-oriented modules.
 
 - app/: application bootstrap and route composition.
 - core/: cross-cutting frontend foundations.
 - layouts/: workspace layouts.
-- components/: reusable UI components.
+- components/: shared application components and shadcn/ui-based wrappers.
 - modules/testing/: testing and quality experiences.
 - modules/development/: development collaboration experiences.
 - modules/requirements/: reserved for a future requirements experience.
@@ -63,7 +79,7 @@ The codebase should be organized around a shared workspace foundation and domain
 
 This is a target organizational model, not a requirement to create empty directories before they are needed. Avoid premature abstraction.
 
-## 5. Integration model
+## 6. Integration model
 
 The frontend communicates with backend capabilities through explicit, documented API contracts.
 
@@ -76,7 +92,7 @@ The frontend communicates with backend capabilities through explicit, documented
 
 An API gateway or BFF may be introduced if justified. It is not a prerequisite for the first frontend milestone.
 
-## 6. Shared identity and traceability
+## 7. Shared identity and traceability
 
 The workspace should progressively support stable identifiers and links for projects, requirements, acceptance criteria, tasks, code changes, commits, pull requests, test assets, test runs, defects, findings, evidence, and acceptance decisions.
 
@@ -84,7 +100,7 @@ The frontend should consume canonical identifiers and relationships from owning 
 
 A defect-to-root-cause path may connect a defect to test evidence, code changes, tasks, and requirements. AI root-cause analysis is a hypothesis until verified; the interface must distinguish suggested relationships from confirmed ones.
 
-## 7. Status and evidence semantics
+## 8. Status and evidence semantics
 
 Do not collapse task status, code-change status, test execution status, quality assessment status, and independent acceptance status into one generic field.
 
@@ -92,21 +108,21 @@ Execution outcomes should distinguish PASS, FAIL, BLOCKED, and SKIPPED. A commit
 
 When presenting an AI conclusion, show its provenance and associated evidence where available. Do not display an unverified AI interpretation as an authoritative fact.
 
-## 8. Repository evolution
+## 9. Repository evolution
 
-The current frontend may initially be developed alongside the testing platform. The intended long-term direction is to make this repository the independent home of the unified frontend.
+This repository is the long-term independent home of the unified frontend. The existing testing UI in quality-engineering-platform is the initial source of working product capability, not a second frontend product.
 
-Migration should be incremental:
+Migration should respect the source repository's acceptance gates:
 
-1. Establish workspace-level product identity and frontend boundaries.
-2. Separate shared workspace foundations from testing-specific presentation while keeping current testing experiences usable.
-3. Move frontend source and its build/test workflow into this repository when migration can be done coherently.
+1. Establish workspace-level product identity, repository boundaries, and frontend technology baseline here.
+2. Complete and independently accept the existing HTML/JavaScript testing workflows in quality-engineering-platform.
+3. After that acceptance, migrate/adapt the accepted workflows into this repository's React application and move frontend build/test ownership here.
 4. Integrate development experiences through contracts.
 5. Add requirements experiences when a requirements engine or suitable service contract exists.
 
-Do not introduce micro-frontends, multiple end-user frontends, or a large-scale rewrite solely to satisfy the future repository boundary.
+Until the migration is accepted, the existing HTML/JavaScript UI remains in quality-engineering-platform for its Stage 3 scope. Do not create a competing React frontend there. Do not introduce micro-frontends or a large-scale rewrite solely to satisfy the repository boundary.
 
-## 9. Security and open-source boundary
+## 10. Security and open-source boundary
 
 This repository is public. Never commit secrets, private customer data, production records, or internal credentials.
 
