@@ -1,43 +1,68 @@
 # AI Engineering Workspace
 
-**An open-source AI-native software engineering workspace.**
+**Personal Team: one person, equipped with AI and software tools, with the capabilities of a software engineering team.**
 
-AI Engineering Workspace is the unified user-facing workspace for software engineering. Its long-term direction is to bring AI deeply into three connected professional domains: requirements, development, and testing & quality.
+AI Engineering Workspace is an open-source, AI-native software engineering workspace. Its mission is to expand an individual's ability to conceive, plan, build, verify, deliver, and continuously improve software products.
+
+The human remains the owner and final decision-maker. AI provides specialist capabilities. Software organizes workflows, context, collaboration, governance, and evidence. The goal is not simply to generate code faster, but to make end-to-end software delivery more accessible, reliable, and cost-effective for an individual.
+
+## Product mission
+
+The north star is **Personal Team**: one person + AI capabilities + well-designed software = team-scale engineering capacity.
+
+This does not require a separate AI agent for every professional role. The workspace should reuse suitable tools and models, organize their work, preserve human authority, and make outcomes verifiable.
+
+Read [Product Mission: Personal Team](doc/PRODUCT_MISSION.md) for the complete mission, operating model, product constraints, success criteria, and decision test.
 
 ## Product scope
 
-The initial implementation focuses on **testing and development**. A dedicated requirements engine is deferred; requirements analysis, decomposition, and planning are initially supported through the ChatGPT interface. The architecture will preserve the concepts and relationships needed to integrate a requirements capability later.
+The workspace brings together three connected professional domains:
 
-## What this repository is
+- **Requirements:** business intent, requirement analysis, decomposition, constraints, and acceptance criteria. Initially supported through the ChatGPT interface; a dedicated requirements engine is deferred.
+- **Development:** architecture, implementation, AI-assisted engineering collaboration, task coordination, code-change workflows, execution, and verification.
+- **Testing & Quality:** test design and execution, quality evaluation, defect analysis, independent verification, and evidence.
 
-This repository is the **single, unified frontend** of AI Engineering Workspace. It is not a testing-only frontend and is not a collection of separate end-user applications. Testing, development, and future requirements experiences will be integrated into one coherent application.
+The initial implementation focuses on testing and development. Requirements capabilities will be productized only when a real workflow gap justifies it.
 
-## Professional capabilities
+## Local-first and collaboration
 
-- **Testing & Quality:** test design and execution, quality evaluation, defect analysis, and evidence.
-- **Development:** AI-assisted engineering collaboration, task coordination, code-change workflows, execution, and verification.
-- **Requirements (future):** business intent, requirement analysis, acceptance criteria, and traceability.
+The product supports solo work and multi-person collaboration without requiring centralized development execution.
 
-## Backend capabilities
+- Each participant can develop, build, test, and verify in their own local computer and WSL/Linux environment.
+- Collaboration shares the necessary project context, task ownership, status, dependencies, GitHub references, verification summaries, evidence references, and decisions.
+- Participants do not need to share local workspaces or upload every local log and file.
+- GitHub is the only code-hosting integration target in the current product model.
+- ChatGPT Web and Claude Code are the current AI work endpoints. The model/API configured underneath Claude Code may change.
+- Core workflows should not require a cloud server.
 
-- [quality-engineering-platform](https://github.com/yanglangjun/quality-engineering-platform) provides testing and quality capabilities.
-- [-qe-collaboration](https://github.com/yanglangjun/-qe-collaboration) provides AI-assisted development collaboration and execution/verification capabilities.
-- A dedicated requirements engine may be introduced later.
+The product prioritizes low token consumption, low human coordination time, low infrastructure cost, and low maintenance burden.
+
+## Repository roles
+
+- **This repository — [ai-engineering-workspace](https://github.com/yanglangjun/ai-engineering-workspace):** the single unified React frontend and user-facing workspace.
+- **[quality-engineering-platform](https://github.com/yanglangjun/quality-engineering-platform):** specialist testing and quality capabilities, including test workflows and evidence.
+- **[-qe-collaboration](https://github.com/yanglangjun/-qe-collaboration):** cross-tool and cross-person development collaboration, task coordination, handoffs, execution records, and verification coordination.
+- **Requirements capability:** initially supplied through ChatGPT Web; a dedicated engine is deferred.
 
 Each repository owns its domain requirements and technical documentation. This repository owns workspace-wide frontend requirements, UX, frontend architecture, and frontend integration concerns.
 
 ## Principles
 
+- Personal Team: expand one person's end-to-end software delivery capability.
+- Human authority and accountability over consequential decisions.
+- AI as reusable professional capability, not an artificial one-agent-per-role structure.
+- Software organizes workflow, context, coordination, governance, and evidence.
 - One workspace and one end-user frontend.
-- AI-native workflows with human governance over consequential actions.
-- Professional capabilities collaborate through explicit contracts.
-- Requirements, tasks, code changes, tests, defects, and evidence should be traceable.
+- Local-first execution; collaboration does not centralize participant environments.
+- GitHub-only code-hosting integration in the current scope.
 - Evidence is distinct from AI interpretation or claims.
+- Minimize token, time, infrastructure, setup, and maintenance costs.
 - Evolve incrementally; avoid premature micro-frontends and distributed complexity.
 - Frontend source, frontend documentation, and frontend tests in this repository are public under the MIT License, subject to third-party notices and dependencies.
 
 ## Documentation
 
+- [Product Mission: Personal Team](doc/PRODUCT_MISSION.md)
 - [Product Vision](doc/PRODUCT_VISION.md)
 - [Frontend Architecture](doc/ARCHITECTURE.md)
 - [Repository Boundaries](doc/REPOSITORY_BOUNDARIES.md)

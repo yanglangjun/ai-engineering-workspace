@@ -6,6 +6,8 @@ This repository owns the single user-facing frontend of AI Engineering Workspace
 
 The frontend presents workflows and coordinates backend capabilities. It does not own domain rules or duplicate backend business logic.
 
+The architecture serves the product's **Personal Team** mission: a human owner combines AI capabilities and software tools to perform work across the software lifecycle. The frontend should make those capabilities understandable, controllable, and traceable rather than expose a collection of disconnected agents.
+
 ## 2. Frontend technology baseline
 
 The approved frontend baseline is:
@@ -29,36 +31,37 @@ AI Engineering Workspace
 |
 +-- Unified Frontend (this repository)
 |   +-- Workspace shell and navigation
-|   +-- Project context
+|   +-- Human control and project context
 |   +-- Shared interaction and UI foundations
-|   +-- Testing and Quality module
-|   +-- Development module
-|   +-- Requirements module (future)
-|   +-- Cross-domain traceability views
-|   +-- AI interaction surfaces
+|   +-- Capability-oriented work surfaces
+|   |   +-- Requirements (initially ChatGPT Web; future module)
+|   |   +-- Development collaboration
+|   |   +-- Testing and Quality
+|   +-- Cross-domain traceability and evidence
+|   +-- AI/tool activity and decision provenance
 |
-+-- API integration boundary
++-- API and integration boundary
 |
-+-- Professional backend capabilities
++-- Professional capabilities
 |   +-- Testing and Quality Engine: quality-engineering-platform
 |   +-- Development Collaboration Engine: -qe-collaboration
-|   +-- Requirements Engine (future)
+|   +-- Requirements capability (initially ChatGPT Web)
 |
-+-- Shared or integrated platform concerns
-    +-- Project and resource identity
-    +-- Knowledge and context
-    +-- Workflow and event contracts
-    +-- AI model/agent access
-    +-- Git and CI integration
-    +-- Authorization and audit
-    +-- Evidence and traceability
++-- Local-first execution and shared coordination
+    +-- Participant-owned WSL/Linux workspaces and test environments
+    +-- GitHub as the current shared code-hosting center
+    +-- Task, event, handoff, and identity contracts
+    +-- Evidence references and audit trail
+    +-- User-managed AI tools and model API configuration
 ```
 
-This is a logical architecture, not a mandate to deploy every box as a separate microservice. Deployment topology and data ownership remain with the relevant backend design.
+This is a logical architecture, not a mandate to deploy every box as a separate microservice. Deployment topology and data ownership remain with the relevant backend design. The current product does not require a central cloud execution plane.
 
 ## 4. Frontend responsibilities
 
 The frontend owns the unified application shell, navigation, layouts, interaction conventions, project-context presentation, shared UI components and design tokens, frontend state, domain-module presentation, API client integration, frontend-facing error handling, cross-domain views assembled from documented contracts, and display of execution status and evidence.
+
+It should help the human understand and control work: who or what is responsible, what is proposed, what is running, what actually completed, what evidence exists, and which decisions require human authorization.
 
 The frontend does not own canonical business rules, authoritative task/test/defect/requirements state, secret credentials, AI execution or CI orchestration, or final authorization for sensitive backend actions.
 
@@ -77,7 +80,7 @@ The codebase should be organized around a shared workspace foundation and domain
 - types/: shared frontend types and contract types.
 - tests/: frontend test suites.
 
-This is a target organizational model, not a requirement to create empty directories before they are needed. Avoid premature abstraction.
+This is a target organizational model, not a requirement to create empty directories before they are needed. Avoid premature abstraction. Organize around user workflows and capability boundaries, not around a proliferation of agent-specific modules.
 
 ## 6. Integration model
 
@@ -89,6 +92,7 @@ The frontend communicates with backend capabilities through explicit, documented
 - Handle unavailable engines and partial data as explicit UI states.
 - Authentication and authorization must be enforced by trusted backend boundaries; frontend route guards are not security controls.
 - Treat event notifications as signals to reconcile with authoritative backend state.
+- Reuse the user's existing AI tools and endpoints where practical; do not introduce a model-routing backend merely to wrap the current ChatGPT Web and Claude Code workflow.
 
 An API gateway or BFF may be introduced if justified. It is not a prerequisite for the first frontend milestone.
 
@@ -108,24 +112,47 @@ Execution outcomes should distinguish PASS, FAIL, BLOCKED, and SKIPPED. A commit
 
 When presenting an AI conclusion, show its provenance and associated evidence where available. Do not display an unverified AI interpretation as an authoritative fact.
 
-## 9. Repository evolution
+## 9. Local-first and multi-person collaboration
 
-This repository is the long-term independent home of the unified frontend. The existing testing UI in quality-engineering-platform is the initial source of working product capability, not a second frontend product.
+Local execution is participant-owned. Each participant may use an independent computer, WSL/Linux environment, working tree, credentials, model API configuration, and test environment. Development, builds, tests, and local verification should run locally by default.
 
-Migration should respect the source repository's acceptance gates:
+Collaboration shares coordination information rather than centralizing execution. Shared records may include project identity, task ownership, task status, dependencies, GitHub issue/commit/pull-request references, verification summaries, evidence references, and human decisions.
 
-1. Establish workspace-level product identity, repository boundaries, and frontend technology baseline here.
-2. Complete and independently accept the existing HTML/JavaScript testing workflows in quality-engineering-platform.
-3. After that acceptance, migrate/adapt the accepted workflows into this repository's React application and move frontend build/test ownership here.
-4. Integrate development experiences through contracts.
-5. Add requirements experiences when a requirements engine or suitable service contract exists.
+Architectural implications:
 
-Until the migration is accepted, the existing HTML/JavaScript UI remains in quality-engineering-platform for its Stage 3 scope. Do not create a competing React frontend there. Do not introduce micro-frontends or a large-scale rewrite solely to satisfy the repository boundary.
+- Do not require a shared working tree or shared local filesystem.
+- Do not require a central server to execute every build or test.
+- Do not automatically upload all local logs, source files, credentials, or environment data.
+- Give tasks and execution records explicit participant/worker ownership and stable identifiers.
+- Isolate participant-local execution state; synchronize only the agreed collaboration result and evidence references.
+- Handle concurrent claims, duplicate verification, stale updates, and conflicting results explicitly. Prefer append-only execution/verification records and deterministic conflict rules over last-write-wins replacement.
+- A participant may independently verify a commit; multiple results should remain attributable and distinguishable rather than overwrite one another.
 
-## 10. Security and open-source boundary
+The exact synchronization and conflict-resolution contracts belong to -qe-collaboration and should be defined before implementing multi-user workflows.
+
+## 10. Current integration and runtime constraints
+
+The current product baseline is intentionally narrow:
+
+- GitHub is the only code-hosting integration target. Do not add GitLab or generic local-repository hosting adapters to the current scope.
+- ChatGPT Web and Claude Code are the current AI work endpoints. The model/API configured underneath Claude Code may change; the collaboration contract should not depend on a particular model vendor.
+- WSL/Linux is the current local execution environment for Claude Code and related development/verification workflows.
+- Core product workflows should work without a cloud server. Hosted services may be considered later only when a concrete need justifies their cost and operational burden.
+- The current workflow uses the user's existing ChatGPT Web access and model API configuration; it does not require ChatGPT API access or a separately operated model gateway.
+- Keep deterministic state management, task transitions, event handling, commit association, repeatable checks, and evidence indexing in software rather than spending tokens on avoidable model calls.
+
+These constraints describe the current product model. Any expansion must be driven by demonstrated user needs, not speculative generality.
+
+## 11. Security and open-source boundary
 
 This repository is public. Never commit secrets, private customer data, production records, or internal credentials.
 
 Public API schemas and example configuration are appropriate. Environment-specific access tokens and private operational configuration are not. Use environment variable templates with non-secret placeholders.
 
 The frontend may be open source while backend engines, deployments, data, or hosted services have different visibility and licensing.
+
+## 12. Architecture decision test
+
+For a proposed architectural component or integration, evaluate whether it expands an individual's end-to-end delivery capability, whether it reuses existing tools before duplicating them, whether it preserves local execution and independent participant environments, whether its coordination data has clear ownership and conflict semantics, and whether its ongoing token, infrastructure, and maintenance costs are justified.
+
+Do not introduce distributed infrastructure, generic provider adapters, agent registries, or autonomous orchestration layers without a concrete workflow that needs them.
