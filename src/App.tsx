@@ -60,11 +60,13 @@ function Projects({ projects, onSave, onDelete }: {
   onDelete: (id: string) => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm);
   const [lookupState, setLookupState] = useState<"idle" | "loading" | "ready">("idle");
   const [error, setError] = useState("");
 
   const openCreate = () => {
+    setShowForm(true);
     setEditingId(null);
     setForm(emptyProjectForm);
     setLookupState("idle");
@@ -72,6 +74,7 @@ function Projects({ projects, onSave, onDelete }: {
   };
 
   const openEdit = (project: Project) => {
+    setShowForm(true);
     setEditingId(project.id);
     setForm({
       name: project.name,
@@ -88,7 +91,7 @@ function Projects({ projects, onSave, onDelete }: {
   };
 
   const lookupRepository = async () => {
-    if (!form.repositoryUrl.trim()) return;
+    if (!form.repositoryUrl.trim() || lookupState === "loading") return;
     setLookupState("loading");
     setError("");
     try {
@@ -157,6 +160,7 @@ function Projects({ projects, onSave, onDelete }: {
       updatedAt: now,
     });
     setEditingId(null);
+    setShowForm(false);
     setForm(emptyProjectForm);
     setLookupState("idle");
     setError("");
@@ -172,14 +176,14 @@ function Projects({ projects, onSave, onDelete }: {
         <div className="project-actions"><button className="text-button" type="button" onClick={() => openEdit(project)}>编辑</button><button className="text-button danger-text" type="button" onClick={() => onDelete(project.id)}>删除</button></div>
       </article>)}
     </div>}
-    {(editingId !== null || form.repositoryUrl !== "" || lookupState !== "idle" || error !== "") && <section className="form-panel">
-      <div className="form-heading"><div><span className="eyebrow">PROJECT REGISTRATION</span><h2>{editingId ? "编辑项目" : "注册 GitHub 项目"}</h2></div><button className="text-button" type="button" onClick={() => { setEditingId(null); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>关闭</button></div>
+    {showForm && <section className="form-panel">
+      <div className="form-heading"><div><span className="eyebrow">PROJECT REGISTRATION</span><h2>{editingId ? "编辑项目" : "注册 GitHub 项目"}</h2></div><button className="text-button" type="button" onClick={() => { setEditingId(null); setShowForm(false); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>关闭</button></div>
       <label className="field"><span>项目名称</span><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如：Quality Engineering Platform" /></label>
       <label className="field"><span>GitHub 仓库地址</span><div className="inline-field"><input value={form.repositoryUrl} onChange={(event) => { setForm({ ...form, repositoryUrl: event.target.value, owner: "", repositoryName: "", repositoryFullName: "", defaultBranch: "", primaryLanguage: "" }); setLookupState("idle"); }} onBlur={lookupRepository} placeholder="https://github.com/owner/repository" /><button className="secondary-button" type="button" onClick={lookupRepository} disabled={lookupState === "loading"}>{lookupState === "loading" ? "读取中…" : "识别仓库"}</button></div></label>
       <div className="form-grid"><label className="field"><span>测试 / 默认分支（自动识别）</span><input value={form.defaultBranch} readOnly placeholder="根据仓库地址自动填入" /></label><label className="field"><span>主要语言（自动识别）</span><input value={form.primaryLanguage} readOnly placeholder="根据仓库地址自动填入" /></label></div>
       <label className="field"><span>项目描述（可选）</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={2} placeholder="项目用途或补充说明" /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><button className="secondary-button" type="button" onClick={() => { setEditingId(null); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>取消</button><button className="primary-button" type="button" onClick={saveProject} disabled={lookupState === "loading" || !form.repositoryUrl.trim()}>{editingId ? "保存修改" : "保存项目"}</button></div>
+      <div className="form-actions"><button className="secondary-button" type="button" onClick={() => { setEditingId(null); setShowForm(false); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>取消</button><button className="primary-button" type="button" onClick={saveProject} disabled={lookupState === "loading" || !form.repositoryUrl.trim()}>{editingId ? "保存修改" : "保存项目"}</button></div>
       <p className="form-hint">说明：当前版本通过 GitHub 公共 REST API 读取仓库信息，私有仓库需待 GitHub 授权服务接入后支持。</p>
     </section>}
   </>;
