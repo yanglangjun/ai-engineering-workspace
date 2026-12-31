@@ -94,7 +94,7 @@ function Projects({ projects, onSave, onDelete, serviceError }: {
     setError("");
     try {
       const info = await inspectRepository(repositoryUrl.trim(), branch);
-      const segments = repositoryUrl.replace(/\\.git\\/?$/, "").split("/").filter(Boolean);
+      const segments = repositoryUrl.replace(/\.git\/?$/, "").split("/").filter(Boolean);
       const repoName = segments[segments.length - 1] || "";
       setForm((current) => ({
         ...current,
