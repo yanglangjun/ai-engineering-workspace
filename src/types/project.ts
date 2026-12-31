@@ -11,5 +11,3 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
 }
-
-export const PROJECT_STORAGE_KEY = "ai-engineering-workspace.projects.v1";
