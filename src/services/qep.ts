@@ -136,8 +136,25 @@ export async function fetchProjects() {
     .map(toWorkspaceProject);
 }
 
+function normalizeGitHubRepositoryUrl(value: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    throw new Error("请输入有效的 GitHub 仓库 HTTPS 地址");
+  }
+  const segments = parsed.pathname.replace(/\.git\/?$/, "").split("/").filter(Boolean);
+  if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "github.com"
+      || parsed.username || parsed.password || parsed.search || parsed.hash
+      || segments.length !== 2 || !segments.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) {
+    throw new Error("仅支持不含凭据的 GitHub HTTPS 仓库地址，例如 https://github.com/owner/repository");
+  }
+  return `https://github.com/${segments[0]}/${segments[1]}${parsed.pathname.endsWith(".git") ? ".git" : ""}`;
+}
+
 export async function inspectRepository(repositoryUrl: string, branch?: string) {
-  const query = new URLSearchParams({ url: repositoryUrl });
+  const normalizedUrl = normalizeGitHubRepositoryUrl(repositoryUrl);
+  const query = new URLSearchParams({ url: normalizedUrl });
   if (branch) query.set("branch", branch);
   return qepRequest<ProjectInspection>(`/api/git/inspect?${query.toString()}`);
 }
@@ -152,7 +169,7 @@ export async function createProject(input: {
     method: "POST",
     body: JSON.stringify({
       name: input.name,
-      repository_url: input.repositoryUrl,
+      repository_url: normalizeGitHubRepositoryUrl(input.repositoryUrl),
       branch: input.branch,
       notes: input.notes,
     }),
