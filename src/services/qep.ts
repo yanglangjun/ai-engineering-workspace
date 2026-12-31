@@ -104,7 +104,7 @@ async function qepRequest<T>(path: string, init?: RequestInit): Promise<T> {
 function repositoryIdentity(repositoryUrl: string) {
   try {
     const parsed = new URL(repositoryUrl);
-    const segments = parsed.pathname.replace(/\\.git\\/?$/, "").split("/").filter(Boolean);
+    const segments = parsed.pathname.replace(/\.git\/?$/, "").split("/").filter(Boolean);
     if (segments.length < 2) return { owner: "", repositoryName: "", repositoryFullName: "" };
     const owner = segments[0];
     const repositoryName = segments[1];
