@@ -281,7 +281,10 @@ function Quality({ projects }: { projects: Project[] }) {
           }).catch(() => undefined);
         }
       } catch (reason) {
-        if (!cancelled) setTaskError(reason instanceof Error ? reason.message : "读取任务状态失败");
+        if (!cancelled) {
+          setTaskError(reason instanceof Error ? reason.message : "读取任务状态失败");
+          timer = window.setTimeout(() => void poll(), 5000);
+        }
       }
     };
     void poll();
