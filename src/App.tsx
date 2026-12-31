@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { fetchGitHubCommits, fetchGitHubRepository, type GitHubCommit } from "./services/github";
-import { PROJECT_STORAGE_KEY, type Project } from "./types/project";
+import {
+  createClaudeTestTask,
+  createProject,
+  deleteProject as deleteQepProject,
+  fetchClaudeTestTask,
+  fetchIndependentVerifications,
+  fetchProjectCommits,
+  fetchProjects,
+  inspectRepository,
+  updateProject,
+  type ClaudeTestTaskStatus,
+  type IndependentVerification,
+} from "./services/qep";
+import type { Project } from "./types/project";
 
 const CHATGPT_URL = "https://chatgpt.com/";
 const QEP_URL = "https://github.com/yanglangjun/quality-engineering-platform";
@@ -17,7 +29,7 @@ function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: 
   return <header className="page-heading"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></header>;
 }
 
-function Overview({ projectCount }: { projectCount: number }) {
+function Overview({ projectCount, serviceReady }: { projectCount: number; serviceReady: boolean }) {
   return <>
     <PageHeading eyebrow="WORKSPACE / OVERVIEW" title="让一个人成为一支研发团队" description="统一管理项目、研发协作、测试验证与交付决策。ChatGPT 负责设计和开发，质量平台负责验证与证据。" />
     <section className="welcome">
@@ -33,8 +45,9 @@ function Overview({ projectCount }: { projectCount: number }) {
       </div>
     </section>
     <section className="section-block"><div className="section-title"><div><span className="eyebrow">SYSTEM STATUS</span><h2>工作台模块</h2></div></div>
-      <div className="module-grid"><div className="module-card"><span className="module-icon">▦</span><div><b>项目管理</b><p>已注册 {projectCount} 个 GitHub 项目。</p></div><span className="module-state">本地项目库</span></div><div className="module-card"><span className="module-icon">◇</span><div><b>测试与质量</b><p>从项目仓库和分支选择精确 Commit。</p></div><span className="module-state">Commit 选择已接入</span></div><div className="module-card"><span className="module-icon">⌘</span><div><b>研发协作</b><p>跟踪任务、执行状态和跨工具交接。</p></div><span className="module-state">服务待接入</span></div></div>
+      <div className="module-grid"><div className="module-card"><span className="module-icon">▦</span><div><b>项目管理</b><p>已注册 {projectCount} 个 GitHub 项目。</p></div><span className="module-state">QEP 持久化项目库</span></div><div className="module-card"><span className="module-icon">◇</span><div><b>测试与质量</b><p>创建精确 Commit 的 Claude 独立测试任务。</p></div><span className="module-state">真实任务接口</span></div><div className="module-card"><span className="module-icon">⌘</span><div><b>研发协作</b><p>跟踪任务、执行状态和跨工具交接。</p></div><span className="module-state">本地 qe-monitor</span></div></div>
     </section>
+    {!serviceReady && <div className="connection-banner error-banner">QEP 本地服务暂不可用。项目管理、Commit 读取和 Claude 任务创建需要先启动 QEP 服务。</div>}
   </>;
 }
 
@@ -44,26 +57,27 @@ interface ProjectFormState {
   defaultBranch: string;
   primaryLanguage: string;
   description: string;
-  owner: string;
-  repositoryName: string;
-  repositoryFullName: string;
+  branches: string[];
 }
 
 const emptyProjectForm: ProjectFormState = {
   name: "", repositoryUrl: "", defaultBranch: "", primaryLanguage: "",
-  description: "", owner: "", repositoryName: "", repositoryFullName: "",
+  description: "", branches: [],
 };
 
-function Projects({ projects, onSave, onDelete }: {
+function Projects({ projects, onSave, onDelete, serviceError }: {
   projects: Project[];
-  onSave: (project: Project) => void;
-  onDelete: (id: string) => void;
+  onSave: (form: ProjectFormState, editingId: string | null) => Promise<Project>;
+  onDelete: (id: string) => Promise<void>;
+  serviceError: string;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm);
   const [lookupState, setLookupState] = useState<"idle" | "loading" | "ready">("idle");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const openCreate = () => {
     setShowForm(true);
@@ -71,6 +85,30 @@ function Projects({ projects, onSave, onDelete }: {
     setForm(emptyProjectForm);
     setLookupState("idle");
     setError("");
+    setNotice("");
+  };
+
+  const lookupRepository = async (repositoryUrl = form.repositoryUrl, branch?: string) => {
+    if (!repositoryUrl.trim() || lookupState === "loading") return;
+    setLookupState("loading");
+    setError("");
+    try {
+      const info = await inspectRepository(repositoryUrl.trim(), branch);
+      const segments = repositoryUrl.replace(/\\.git\\/?$/, "").split("/").filter(Boolean);
+      const repoName = segments[segments.length - 1] || "";
+      setForm((current) => ({
+        ...current,
+        repositoryUrl: info.repository_url,
+        name: current.name.trim() || repoName,
+        defaultBranch: info.selected_branch || info.default_branch,
+        primaryLanguage: info.language || "未识别",
+        branches: info.branches,
+      }));
+      setLookupState("ready");
+    } catch (reason) {
+      setLookupState("idle");
+      setError(reason instanceof Error ? reason.message : "读取 GitHub 仓库信息失败");
+    }
   };
 
   const openEdit = (project: Project) => {
@@ -82,122 +120,109 @@ function Projects({ projects, onSave, onDelete }: {
       defaultBranch: project.defaultBranch,
       primaryLanguage: project.primaryLanguage,
       description: project.description,
-      owner: project.owner,
-      repositoryName: project.repositoryName,
-      repositoryFullName: project.repositoryFullName,
+      branches: [project.defaultBranch],
     });
-    setLookupState("ready");
-    setError("");
-  };
-
-  const lookupRepository = async () => {
-    if (!form.repositoryUrl.trim() || lookupState === "loading") return;
-    setLookupState("loading");
-    setError("");
-    try {
-      const info = await fetchGitHubRepository(form.repositoryUrl);
-      setForm((current) => ({
-        ...current,
-        name: current.name.trim() || info.name,
-        repositoryUrl: info.htmlUrl,
-        defaultBranch: info.defaultBranch,
-        primaryLanguage: info.primaryLanguage || "未识别",
-        description: current.description.trim() || info.description || "",
-        owner: info.owner,
-        repositoryName: info.name,
-        repositoryFullName: info.fullName,
-      }));
-      setLookupState("ready");
-    } catch (reason) {
-      setLookupState("idle");
-      setError(reason instanceof Error ? reason.message : "读取 GitHub 仓库信息失败");
-    }
-  };
-
-  const saveProject = async () => {
-    let resolved = form;
-    if (!form.owner || !form.repositoryName || !form.defaultBranch) {
-      setError("");
-      setLookupState("loading");
-      try {
-        const info = await fetchGitHubRepository(form.repositoryUrl);
-        resolved = {
-          ...form,
-          name: form.name.trim() || info.name,
-          repositoryUrl: info.htmlUrl,
-          defaultBranch: info.defaultBranch,
-          primaryLanguage: info.primaryLanguage || "未识别",
-          description: form.description.trim() || info.description || "",
-          owner: info.owner,
-          repositoryName: info.name,
-          repositoryFullName: info.fullName,
-        };
-      } catch (reason) {
-        setLookupState("idle");
-        setError(reason instanceof Error ? reason.message : "无法读取仓库信息");
-        return;
-      }
-    }
-
-    if (!resolved.name.trim()) {
-      setError("请填写项目名称");
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const existing = projects.find((project) => project.id === editingId);
-    onSave({
-      id: editingId ?? crypto.randomUUID(),
-      name: resolved.name.trim(),
-      repositoryUrl: resolved.repositoryUrl,
-      repositoryFullName: resolved.repositoryFullName,
-      owner: resolved.owner,
-      repositoryName: resolved.repositoryName,
-      defaultBranch: resolved.defaultBranch,
-      primaryLanguage: resolved.primaryLanguage || "未识别",
-      description: resolved.description.trim(),
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    });
-    setEditingId(null);
-    setShowForm(false);
-    setForm(emptyProjectForm);
     setLookupState("idle");
     setError("");
+    setNotice("");
+    void lookupRepository(project.repositoryUrl, project.defaultBranch);
+  };
+
+  const save = async () => {
+    if (!form.repositoryUrl.trim()) {
+      setError("请填写 GitHub 仓库地址");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      let resolved = form;
+      if (!resolved.branches.length || !resolved.defaultBranch) {
+        const info = await inspectRepository(resolved.repositoryUrl);
+        resolved = {
+          ...resolved,
+          repositoryUrl: info.repository_url,
+          defaultBranch: info.selected_branch || info.default_branch,
+          primaryLanguage: info.language || "未识别",
+          branches: info.branches,
+        };
+      }
+      if (!resolved.name.trim()) {
+        setError("请填写项目名称");
+        setSaving(false);
+        return;
+      }
+      await onSave(resolved, editingId);
+      setShowForm(false);
+      setEditingId(null);
+      setForm(emptyProjectForm);
+      setLookupState("idle");
+      setNotice(editingId ? "项目修改已保存到 QEP。" : "项目已克隆并保存到 QEP 本地项目库。");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "保存项目失败");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (project: Project) => {
+    if (!window.confirm("确定从 QEP 项目库中移除该项目吗？本地 Git 工作副本会保留，不会删除源仓库。")) return;
+    setError("");
+    try {
+      await onDelete(project.id);
+      setNotice("项目注册已移除；本地工作副本已保留。");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "移除项目失败");
+    }
   };
 
   return <>
-    <PageHeading eyebrow="WORKSPACE / PROJECTS" title="项目管理" description="注册 GitHub 项目后，工作台会自动读取默认分支和主要语言，并将项目上下文用于独立测试。" />
-    <section className="section-block project-toolbar"><div><h2>已注册项目</h2><p className="muted">项目数据保存在当前浏览器；仓库元数据来自 GitHub。</p></div><button className="primary-button" type="button" onClick={openCreate}>＋ 注册项目</button></section>
-    {projects.length === 0 ? <div className="empty-panel"><span>▦</span><h2>还没有注册项目</h2><p>添加 GitHub 仓库地址，工作台将自动识别默认分支和主要编程语言。</p><button className="secondary-button" type="button" onClick={openCreate}>注册第一个项目</button></div> : <div className="project-list">
+    <PageHeading eyebrow="WORKSPACE / PROJECTS" title="项目管理" description="项目记录由 QEP 本地数据库持久化。通过 QEP 的 Git 凭据访问仓库，支持私有仓库、分支识别和技术栈检测。" />
+    {serviceError && <div className="connection-banner error-banner">{serviceError}</div>}
+    <section className="section-block project-toolbar"><div><h2>已注册项目</h2><p className="muted">项目元数据保存在 QEP SQLite 数据库；Git 工作副本由 QEP 管理。</p></div><button className="primary-button" type="button" onClick={openCreate}>＋ 注册项目</button></section>
+    {notice && <div className="connection-banner success-banner">{notice}</div>}
+    {projects.length === 0 ? <div className="empty-panel"><span>▦</span><h2>还没有注册项目</h2><p>添加 GitHub 仓库地址，工作台会读取分支并识别主要语言，保存时由 QEP 克隆项目。</p><button className="secondary-button" type="button" onClick={openCreate}>注册第一个项目</button></div> : <div className="project-list">
       {projects.map((project) => <article className="project-card" key={project.id}>
         <div className="project-card-main"><div className="project-avatar">{project.name.slice(0, 1).toUpperCase()}</div><div><h3>{project.name}</h3><a href={project.repositoryUrl} target="_blank" rel="noopener noreferrer">{project.repositoryFullName} ↗</a><p>{project.description || "暂无项目描述"}</p></div></div>
-        <div className="project-meta"><span><small>默认分支</small><b>{project.defaultBranch}</b></span><span><small>主要语言</small><b>{project.primaryLanguage}</b></span></div>
-        <div className="project-actions"><button className="text-button" type="button" onClick={() => openEdit(project)}>编辑</button><button className="text-button danger-text" type="button" onClick={() => onDelete(project.id)}>删除</button></div>
+        <div className="project-meta"><span><small>测试分支</small><b>{project.defaultBranch}</b></span><span><small>主要语言</small><b>{project.primaryLanguage}</b></span></div>
+        <div className="project-actions"><button className="text-button" type="button" onClick={() => openEdit(project)}>编辑</button><button className="text-button danger-text" type="button" onClick={() => void remove(project)}>移除</button></div>
       </article>)}
     </div>}
     {showForm && <section className="form-panel">
       <div className="form-heading"><div><span className="eyebrow">PROJECT REGISTRATION</span><h2>{editingId ? "编辑项目" : "注册 GitHub 项目"}</h2></div><button className="text-button" type="button" onClick={() => { setEditingId(null); setShowForm(false); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>关闭</button></div>
       <label className="field"><span>项目名称</span><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如：Quality Engineering Platform" /></label>
-      <label className="field"><span>GitHub 仓库地址</span><div className="inline-field"><input value={form.repositoryUrl} onChange={(event) => { setForm({ ...form, repositoryUrl: event.target.value, owner: "", repositoryName: "", repositoryFullName: "", defaultBranch: "", primaryLanguage: "" }); setLookupState("idle"); }} onBlur={lookupRepository} placeholder="https://github.com/owner/repository" /><button className="secondary-button" type="button" onClick={lookupRepository} disabled={lookupState === "loading"}>{lookupState === "loading" ? "读取中…" : "识别仓库"}</button></div></label>
-      <div className="form-grid"><label className="field"><span>测试 / 默认分支（自动识别）</span><input value={form.defaultBranch} readOnly placeholder="根据仓库地址自动填入" /></label><label className="field"><span>主要语言（自动识别）</span><input value={form.primaryLanguage} readOnly placeholder="根据仓库地址自动填入" /></label></div>
-      <label className="field"><span>项目描述（可选）</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={2} placeholder="项目用途或补充说明" /></label>
+      <label className="field"><span>GitHub 仓库地址</span><div className="inline-field"><input value={form.repositoryUrl} onChange={(event) => { setForm({ ...form, repositoryUrl: event.target.value, defaultBranch: "", primaryLanguage: "", branches: [] }); setLookupState("idle"); }} onBlur={() => void lookupRepository()} placeholder="https://github.com/owner/repository" /><button className="secondary-button" type="button" onClick={() => void lookupRepository()} disabled={lookupState === "loading"}>{lookupState === "loading" ? "识别中…" : "识别仓库"}</button></div></label>
+      <div className="form-grid"><label className="field"><span>测试分支（自动识别，可调整）</span><select value={form.defaultBranch} onChange={(event) => setForm({ ...form, defaultBranch: event.target.value })} disabled={!form.branches.length}><option value="">先识别仓库分支</option>{form.branches.map((branch) => <option key={branch} value={branch}>{branch}{branch === form.defaultBranch ? "（默认）" : ""}</option>)}</select></label><label className="field"><span>主要语言（自动识别）</span><input value={form.primaryLanguage} readOnly placeholder="识别仓库后自动填入" /></label></div>
+      <label className="field"><span>项目备注（可选）</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={2} placeholder="项目用途或补充说明" /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><button className="secondary-button" type="button" onClick={() => { setEditingId(null); setShowForm(false); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>取消</button><button className="primary-button" type="button" onClick={saveProject} disabled={lookupState === "loading" || !form.repositoryUrl.trim()}>{editingId ? "保存修改" : "保存项目"}</button></div>
-      <p className="form-hint">说明：当前版本通过 GitHub 公共 REST API 读取仓库信息，私有仓库需待 GitHub 授权服务接入后支持。</p>
+      <div className="form-actions"><button className="secondary-button" type="button" onClick={() => { setEditingId(null); setShowForm(false); setForm(emptyProjectForm); setLookupState("idle"); setError(""); }}>取消</button><button className="primary-button" type="button" onClick={() => void save()} disabled={saving || lookupState === "loading" || !form.repositoryUrl.trim()}>{saving ? "保存中…" : editingId ? "保存修改" : "克隆并注册项目"}</button></div>
+      <p className="form-hint">私有仓库使用运行 QEP 服务的操作系统用户所配置的 Git Credential Manager / SSH 凭据；不要把 PAT 或密码写入仓库 URL。首次注册会克隆一份 QEP 管理的本地工作副本。</p>
     </section>}
   </>;
+}
+
+function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    queued: "排队中", claimed: "已领取", prepared: "已准备", running: "执行中",
+    completed: "执行完成", failed: "执行失败", blocked: "已阻塞", cancelled: "已取消",
+  };
+  return labels[status] || status || "未知";
 }
 
 function Quality({ projects }: { projects: Project[] }) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const selectedProject = useMemo(() => projects.find((project) => project.id === projectId), [projects, projectId]);
-  const [commits, setCommits] = useState<GitHubCommit[]>([]);
+  const [commits, setCommits] = useState<Array<{ sha: string; message: string; date: string; author: string }>>([]);
   const [selectedSha, setSelectedSha] = useState("");
   const [commitState, setCommitState] = useState<"idle" | "loading" | "ready">("idle");
   const [commitError, setCommitError] = useState("");
   const [acceptancePrompt, setAcceptancePrompt] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [taskError, setTaskError] = useState("");
+  const [activeTaskId, setActiveTaskId] = useState("");
+  const [taskStatus, setTaskStatus] = useState<ClaudeTestTaskStatus | null>(null);
+  const [history, setHistory] = useState<IndependentVerification[]>([]);
+  const [historyError, setHistoryError] = useState("");
 
   useEffect(() => {
     if (!projects.length) {
@@ -212,73 +237,127 @@ function Quality({ projects }: { projects: Project[] }) {
       setCommits([]);
       setSelectedSha("");
       setCommitState("idle");
+      setHistory([]);
       return;
     }
-
-    const controller = new AbortController();
+    let cancelled = false;
     setCommitState("loading");
     setCommitError("");
+    setHistoryError("");
     setCommits([]);
     setSelectedSha("");
-
-    fetchGitHubCommits(
-      { owner: selectedProject.owner, name: selectedProject.repositoryName },
-      selectedProject.defaultBranch,
-      controller.signal,
-    ).then((items) => {
+    fetchProjectCommits(selectedProject.id).then((items) => {
+      if (cancelled) return;
       setCommits(items);
       setSelectedSha(items[0]?.sha ?? "");
       setCommitState("ready");
     }).catch((reason: unknown) => {
-      if (controller.signal.aborted) return;
+      if (cancelled) return;
       setCommitState("idle");
       setCommitError(reason instanceof Error ? reason.message : "读取 Commit 列表失败");
     });
-
-    return () => controller.abort();
+    fetchIndependentVerifications(selectedProject.id).then((result) => {
+      if (!cancelled) setHistory(result.verifications);
+    }).catch((reason: unknown) => {
+      if (!cancelled) setHistoryError(reason instanceof Error ? reason.message : "读取独立测试历史失败");
+    });
+    return () => { cancelled = true; };
   }, [selectedProject]);
+
+  useEffect(() => {
+    if (!activeTaskId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const current = await fetchClaudeTestTask(activeTaskId);
+        if (cancelled) return;
+        setTaskStatus(current);
+        if (!["completed", "failed", "blocked", "cancelled"].includes(current.status)) {
+          timer = window.setTimeout(() => void poll(), 3000);
+        } else if (selectedProject) {
+          fetchIndependentVerifications(selectedProject.id).then((result) => {
+            if (!cancelled) setHistory(result.verifications);
+          }).catch(() => undefined);
+        }
+      } catch (reason) {
+        if (!cancelled) setTaskError(reason instanceof Error ? reason.message : "读取任务状态失败");
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [activeTaskId, selectedProject]);
 
   const selectedCommit = commits.find((commit) => commit.sha === selectedSha);
 
-  const copyTaskPayload = async () => {
+  const submitTask = async () => {
     if (!selectedProject || !selectedSha || !acceptancePrompt.trim()) return;
-    const payload = {
-      repository_url: selectedProject.repositoryUrl,
-      branch: selectedProject.defaultBranch,
-      target_commit_sha: selectedSha,
-      acceptance_prompt: acceptancePrompt.trim(),
-    };
+    setCreating(true);
+    setTaskError("");
+    setTaskStatus(null);
     try {
-      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCommitError("复制失败，请检查浏览器剪贴板权限");
+      const task = await createClaudeTestTask({
+        repository_url: selectedProject.repositoryUrl,
+        branch: selectedProject.defaultBranch,
+        target_commit_sha: selectedSha,
+        acceptance_prompt: acceptancePrompt.trim(),
+      });
+      setActiveTaskId(task.task_id);
+      setTaskStatus({
+        task_id: task.task_id,
+        status: task.status,
+        latest_event: null,
+        report: null,
+        task: {
+          repository_url: task.repository_url,
+          branch: task.branch,
+          target_commit_sha: task.target_commit_sha,
+          prompt_sha256: task.prompt_sha256,
+          created_at: task.created_at,
+        },
+        verification_id: null,
+        project_id: selectedProject.id,
+      });
+    } catch (reason) {
+      setTaskError(reason instanceof Error ? reason.message : "创建 Claude 独立测试任务失败");
+    } finally {
+      setCreating(false);
     }
   };
 
+  const verdict = taskStatus?.report?.test_verdict || taskStatus?.report?.verdict;
+
   return <>
-    <PageHeading eyebrow="WORKSPACE / QUALITY" title="测试与质量" description="从已注册项目发起 Claude 独立测试。仓库地址和分支自动继承项目配置，Commit 通过提交说明选择，实际提交 SHA 单独传递。" />
-    {projects.length === 0 ? <div className="empty-panel"><span>◇</span><h2>请先注册被测项目</h2><p>项目注册后，这里会自动带入仓库地址、默认分支，并加载该分支的 Commit 列表。</p><NavLink className="secondary-button" to="/projects">前往项目管理</NavLink></div> : <section className="form-panel test-form">
+    <PageHeading eyebrow="WORKSPACE / QUALITY" title="测试与质量" description="从 QEP 已注册项目发起 Claude 独立测试。任务由 QEP 写入共享 inbox，qe-monitor 在本地按精确 SHA 检出并执行。" />
+    {projects.length === 0 ? <div className="empty-panel"><span>◇</span><h2>请先注册被测项目</h2><p>项目注册后，这里会从 QEP 本地 Git 工作副本加载 Commit 列表。</p><NavLink className="secondary-button" to="/projects">前往项目管理</NavLink></div> : <section className="form-panel test-form">
       <div className="form-heading"><div><span className="eyebrow">CLAUDE INDEPENDENT TEST</span><h2>创建独立测试任务</h2></div><span className="status-chip">手动触发</span></div>
       <label className="field"><span>被测项目</span><select value={projectId} onChange={(event) => setProjectId(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name} · {project.repositoryFullName}</option>)}</select></label>
       {selectedProject && <>
         <div className="form-grid"><label className="field"><span>仓库地址（来自项目，不可编辑）</span><input value={selectedProject.repositoryUrl} readOnly /></label><label className="field"><span>测试分支（来自项目，不可编辑）</span><input value={selectedProject.defaultBranch} readOnly /></label></div>
-        <div className="form-grid"><label className="field"><span>主要语言</span><input value={selectedProject.primaryLanguage} readOnly /></label><label className="field"><span>目标 Commit（按时间倒序）</span><select value={selectedSha} onChange={(event) => setSelectedSha(event.target.value)} disabled={commitState !== "ready" || commits.length === 0}><option value="">{commitState === "loading" ? "正在加载 Commit…" : "请选择 Commit"}</option>{commits.map((commit) => <option key={commit.sha} value={commit.sha}>{commit.message}</option>)}</select></label></div>
+        <div className="form-grid"><label className="field"><span>主要语言</span><input value={selectedProject.primaryLanguage} readOnly /></label><label className="field"><span>目标 Commit（按提交时间倒序）</span><select value={selectedSha} onChange={(event) => setSelectedSha(event.target.value)} disabled={commitState !== "ready" || commits.length === 0}><option value="">{commitState === "loading" ? "正在从 QEP 同步 Commit…" : "请选择 Commit"}</option>{commits.map((commit) => <option key={commit.sha} value={commit.sha}>{commit.message}</option>)}</select></label></div>
         {commitError && <p className="form-error" role="alert">{commitError}</p>}
-        {selectedCommit && <div className="selected-commit"><span>已选 Commit SHA</span><code>{selectedCommit.sha}</code><small>{new Date(selectedCommit.date).toLocaleString()} · {commits.length} 条提交记录</small></div>}
+        {selectedCommit && <div className="selected-commit"><span>已选 Commit SHA</span><code>{selectedCommit.sha}</code><small>{new Date(selectedCommit.date).toLocaleString()} · {selectedCommit.author} · {commits.length} 条提交记录</small></div>}
         {!commitError && commitState === "ready" && commits.length === 0 && <p className="form-hint">该分支暂无可用 Commit。</p>}
       </>}
       <label className="field"><span>测试要求 / 验收提示词</span><textarea value={acceptancePrompt} onChange={(event) => setAcceptancePrompt(event.target.value)} rows={6} placeholder="描述需要 Claude 独立验证的功能、范围、约束和验收标准。" /></label>
-      <div className="form-actions"><button className="primary-button" type="button" onClick={copyTaskPayload} disabled={!selectedProject || !selectedSha || !acceptancePrompt.trim() || commitState !== "ready"}>{copied ? "已复制任务参数" : "复制测试任务参数"}</button><a className="secondary-button" href={QEP_URL} target="_blank" rel="noopener noreferrer">打开 QEP ↗</a></div>
-      <p className="form-hint">当前工作台尚未接入 QEP 的任务创建接口。此处已完成项目上下文继承和 Commit SHA 选择；复制的参数可用于后续任务接口联调。不会在此处伪装成已创建 Claude 任务。</p>
+      {taskError && <p className="form-error" role="alert">{taskError}</p>}
+      <div className="form-actions"><button className="primary-button" type="button" onClick={() => void submitTask()} disabled={!selectedProject || !selectedSha || !acceptancePrompt.trim() || commitState !== "ready" || creating}>{creating ? "正在创建…" : "创建并派发 Claude 测试"}</button><a className="secondary-button" href={QEP_URL} target="_blank" rel="noopener noreferrer">打开 QEP ↗</a></div>
+      {taskStatus && <div className="task-result"><div className="task-result-heading"><b>任务已登记 · {statusLabel(taskStatus.status)}</b><span>{verdict || ""}</span></div><small>Task ID</small><code>{taskStatus.task_id}</code>{taskStatus.task && <><small>目标 Commit</small><code>{taskStatus.task.target_commit_sha}</code></>}{taskStatus.report?.summary && <p>{taskStatus.report.summary}</p>}{taskStatus.report?.findings?.length ? <p>发现 {taskStatus.report.findings.length} 项问题，请在 QEP 查看完整报告和证据。</p> : null}</div>}
+      <p className="form-hint">提交后 QEP 会生成不可变任务快照并写入 QE_COLLABORATION_TASK_INBOX；qe-monitor 负责领取、精确 SHA 检出、Claude Agent SDK 执行和报告发布。执行状态与测试结论分开记录。</p>
+    </section>}
+    {selectedProject && <section className="section-block"><div className="section-title"><div><span className="eyebrow">INDEPENDENT VERIFICATION</span><h2>独立测试历史</h2></div></div>
+      {historyError && <p className="form-error" role="alert">{historyError}</p>}
+      {history.length === 0 ? <p className="muted">该项目暂无独立测试记录。</p> : <div className="history-list">{history.slice(0, 8).map((item) => <article className="history-item" key={item.verification_id}><div><b>{statusLabel(item.task_status)}</b><small>{item.target_commit_sha}</small></div><div><span>{item.verdict || "尚无测试结论"}</span><small>{item.created_at ? new Date(item.created_at).toLocaleString() : item.task_id}</small></div></article>)}</div>}
     </section>}
   </>;
 }
 
 function Collaboration() {
-  return <><PageHeading eyebrow="WORKSPACE / COLLABORATION" title="研发协作" description="统一查看任务协调、qe-monitor 本地执行和独立验收记录。" />
-    <div className="external-card"><div><span className="eyebrow">QE COLLABORATION</span><h2>跨工具协作服务</h2><p>负责任务登记、执行协调、状态事件和证据追溯；本地 qe-monitor 负责 Agent Runtime 生命周期。</p></div><a className="secondary-button" href="https://github.com/yanglangjun/-qe-collaboration" target="_blank" rel="noopener noreferrer">查看协作仓库 ↗</a></div>
+  return <><PageHeading eyebrow="WORKSPACE / COLLABORATION" title="研发协作" description="统一查看 QEP 任务登记、qe-monitor 本地执行和独立验收记录。" />
+    <div className="external-card"><div><span className="eyebrow">QE COLLABORATION</span><h2>跨工具协作服务</h2><p>QE Collaboration 提供共享任务协议和 qe-monitor 本地执行组件；QEP 负责生成任务快照、记录状态和展示报告。</p></div><a className="secondary-button" href="https://github.com/yanglangjun/-qe-collaboration" target="_blank" rel="noopener noreferrer">查看协作仓库 ↗</a></div>
   </>;
 }
 
@@ -286,38 +365,57 @@ function NotFound() {
   return <div className="empty-panel"><h2>页面不存在</h2><p>请从左侧导航选择工作区模块。</p></div>;
 }
 
-function readStoredProjects(): Project[] {
-  try {
-    const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed as Project[] : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function App() {
   const location = useLocation();
   const current = navigation.find((item) => item.to === location.pathname);
-  const [projects, setProjects] = useState<Project[]>(readStoredProjects);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [serviceReady, setServiceReady] = useState(false);
+  const [serviceError, setServiceError] = useState("正在连接 QEP 本地服务…");
 
-  useEffect(() => {
-    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(projects));
-  }, [projects]);
-
-  const saveProject = (project: Project) => {
-    setProjects((currentProjects) => {
-      const exists = currentProjects.some((item) => item.id === project.id);
-      return exists
-        ? currentProjects.map((item) => item.id === project.id ? project : item)
-        : [...currentProjects, project];
-    });
+  const refreshProjects = async () => {
+    const items = await fetchProjects();
+    setProjects(items);
+    setServiceReady(true);
+    setServiceError("");
   };
 
-  const deleteProject = (id: string) => {
-    if (!window.confirm("确定删除这个项目吗？删除后不会影响 GitHub 仓库。")) return;
-    setProjects((currentProjects) => currentProjects.filter((project) => project.id !== id));
+  useEffect(() => {
+    let active = true;
+    fetchProjects().then((items) => {
+      if (!active) return;
+      setProjects(items);
+      setServiceReady(true);
+      setServiceError("");
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setServiceReady(false);
+      setServiceError(reason instanceof Error ? reason.message : "无法连接 QEP 本地服务");
+    });
+    return () => { active = false; };
+  }, []);
+
+  const saveProject = async (form: ProjectFormState, editingId: string | null) => {
+    const saved = editingId
+      ? await updateProject({
+          id: editingId,
+          name: form.name.trim(),
+          language: form.primaryLanguage,
+          notes: form.description.trim(),
+          branch: form.defaultBranch,
+        })
+      : await createProject({
+          name: form.name.trim(),
+          repositoryUrl: form.repositoryUrl.trim(),
+          branch: form.defaultBranch,
+          notes: form.description.trim(),
+        });
+    await refreshProjects();
+    return saved;
+  };
+
+  const removeProject = async (id: string) => {
+    await deleteQepProject(id);
+    await refreshProjects();
   };
 
   return <div className="app-shell">
@@ -328,8 +426,8 @@ export default function App() {
       <div className="sidebar-bottom"><div className="human-badge">人</div><div><b>研发负责人</b><span>最终决策者</span></div></div>
     </aside>
     <main className="main-area">
-      <div className="topbar"><div className="breadcrumb">工作台 <span>/</span> {current?.label ?? "页面"}</div><div className="topbar-actions"><span className="local-indicator"><i /> 本地优先</span><a className="chat-link" href={CHATGPT_URL} target="_blank" rel="noopener noreferrer">ChatGPT <span aria-hidden="true">↗</span></a></div></div>
-      <div className="content"><Routes><Route path="/" element={<Overview projectCount={projects.length} />} /><Route path="/projects" element={<Projects projects={projects} onSave={saveProject} onDelete={deleteProject} />} /><Route path="/quality" element={<Quality projects={projects} />} /><Route path="/collaboration" element={<Collaboration />} /><Route path="*" element={<NotFound />} /></Routes>
+      <div className="topbar"><div className="breadcrumb">工作台 <span>/</span> {current?.label ?? "页面"}</div><div className="topbar-actions"><span className="local-indicator"><i /> {serviceReady ? "QEP 已连接" : "QEP 未连接"}</span><a className="chat-link" href={CHATGPT_URL} target="_blank" rel="noopener noreferrer">ChatGPT <span aria-hidden="true">↗</span></a></div></div>
+      <div className="content"><Routes><Route path="/" element={<Overview projectCount={projects.length} serviceReady={serviceReady} />} /><Route path="/projects" element={<Projects projects={projects} onSave={saveProject} onDelete={removeProject} serviceError={serviceReady ? "" : serviceError} />} /><Route path="/quality" element={<Quality projects={projects} />} /><Route path="/collaboration" element={<Collaboration />} /><Route path="*" element={<NotFound />} /></Routes>
         <footer>AI ENGINEERING WORKSPACE <span>PERSONAL TEAM · HUMAN IN CONTROL</span></footer>
       </div>
     </main>
