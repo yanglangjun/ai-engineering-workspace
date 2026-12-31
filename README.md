@@ -87,3 +87,17 @@ This project is licensed under the [MIT License](LICENSE).
 ChatGPT Web remains the primary design and development collaborator and is integrated initially as an external link opened in a new tab. The workspace does not replace its chat interface, require ChatGPT API access, or create separate ChatGPT role pages in the first phase. Claude Code is used for independent AI-assisted testing and acceptance through the local qe-monitor runtime. QEP is the manual test-task entry point; QE Collaboration coordinates tasks; GitHub preserves code and engineering history.
 
 See [AI Development and Quality Workflow](doc/AI_DEVELOPMENT_AND_QUALITY_WORKFLOW.md) for the approved workflow direction and task-input contract.
+
+
+## Local QEP integration
+
+The Workspace frontend now uses QEP as its local persistence and testing backend instead of browser-based localStorage:
+
+- Project registration calls QEP remote-Git inspection and clone APIs. Project metadata is stored in QEP's SQLite project registry; the managed working copy remains under QEP's configured allowed project root.
+- Branch discovery and private-repository cloning use the Git credentials configured for the operating-system account running QEP. No GitHub token is sent to browser JavaScript or stored in Workspace project records.
+- Commit choices are refreshed from the QEP-managed clone and carry the full commit SHA.
+- Claude test submission calls QEP's POST /api/claude-test-tasks; status and independent-verification history are read back from QEP. QEP writes the immutable task snapshot to the shared QE_COLLABORATION_TASK_INBOX consumed by qe-monitor.
+
+Start QEP with its normal local service configuration (including QE_ALLOWED_PROJECT_ROOTS and the shared task inbox), then start this frontend with npm run dev. The Vite dev/preview server proxies /api to http://127.0.0.1:8765 by default. Override the target with QEP_API_TARGET when QEP listens elsewhere. The frontend does not expose QEP's filesystem or database directly.
+
+For a private source repository, configure a read-only GitHub credential for the QEP service account so it can inspect and clone the repository. If that project will also be tested by qe-monitor, configure a separate fine-grained read-only source-repository token for qe-monitor using its source-github-token systemd credential (or QE_MONITOR_SOURCE_GITHUB_TOKEN). The monitor injects that token only into Git checkout subprocesses; it is excluded from the Claude Agent SDK environment. Never place credentials in repository URLs, task JSON, source files, or reports.
