@@ -57,3 +57,22 @@ The frontend should treat pushed events as signals to refresh or reconcile autho
 ## 9. Initial integration scope
 
 The first implementation should integrate only capabilities whose contracts and runtime behavior have been inspected and verified. Do not build speculative screens around unconfirmed APIs. Initial focus is testing/quality and development collaboration; requirements integration is deferred.
+
+## 10. Verified local QEP integration
+
+The Workspace's initial local integration uses the existing QEP HTTP server rather than creating a second project database or task queue. The contract was checked against QEP's web server implementation and its manual-task deployment documentation.
+
+| Workspace capability | QEP contract |
+|---|---|
+| Load persistent project registrations | GET /api/projects |
+| Inspect a remote repository and its branches | GET /api/git/inspect?url=... |
+| Clone and register a selected branch | POST /api/projects/clone |
+| Update / unregister a project | PUT /api/projects/{project_id}; DELETE /api/projects/{project_id} |
+| Refresh and list exact Commit revisions | GET /api/projects/{project_id}/revisions?limit=100&refresh=1 |
+| Create a Claude independent-test task | POST /api/claude-test-tasks |
+| Read task lifecycle and report | GET /api/claude-test-tasks/{task_id} |
+| Read project independent-verification history | GET /api/projects/{project_id}/independent-verifications |
+
+The local Vite server proxies /api to QEP. The default upstream is http://127.0.0.1:8765 and can be changed with QEP_API_TARGET. This keeps Git credentials and QEP filesystem/database access on the local service side.
+
+Private repository access is deliberately split by trust boundary: the QEP service account uses its configured Git credential helper for repository inspection, clone and fetch; qe-monitor may use a separate fine-grained read-only source token for its exact-SHA checkout. That token is injected only into Git subprocesses and is excluded from Claude's Agent SDK environment. No credential is carried in the task payload.
