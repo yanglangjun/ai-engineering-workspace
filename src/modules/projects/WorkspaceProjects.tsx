@@ -49,7 +49,7 @@ export default function WorkspaceProjects() {
     if (!inspection || !name.trim() || !branch) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      await createWorkspaceProject({ name: name.trim(), description: description.trim(), repository_url: inspection.repository_url, branch });
+      await createWorkspaceProject({ name: name.trim(), description: description.trim(), repository_url: inspection.repository_url, branch, expected_head_sha: inspection.head_sha });
       await refresh();
       setName(""); setDescription(""); setRepositoryUrl(""); setInspection(null); setBranch("");
       setNotice("项目已登记，初始 Commit SHA 已作为不可变基线保存。");
