@@ -4,7 +4,15 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   const qepTarget = env.QEP_API_TARGET || "http://127.0.0.1:8765";
+  const workspaceTarget = env.WORKSPACE_API_TARGET || "http://127.0.0.1:8770";
   const apiProxy = {
+    "/api/workspace": {
+      target: workspaceTarget,
+      changeOrigin: true,
+      configure(proxy: { on: (event: string, listener: (request: { removeHeader: (name: string) => void }) => void) => void }) {
+        proxy.on("proxyReq", (request) => request.removeHeader("origin"));
+      },
+    },
     "/api": {
       target: qepTarget,
       changeOrigin: true,
