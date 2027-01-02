@@ -50,7 +50,7 @@ export async function fetchWorkspaceProjects() {
   return result.projects;
 }
 
-export async function createWorkspaceProject(input: { name: string; description: string; repository_url: string; branch: string }) {
+export async function createWorkspaceProject(input: { name: string; description: string; repository_url: string; branch: string; expected_head_sha: string }) {
   const result = await request<{ project: WorkspaceProject }>("/api/workspace/projects", {
     method: "POST", body: JSON.stringify(input),
   });
