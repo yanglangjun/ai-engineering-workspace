@@ -12,7 +12,7 @@ target_metadata = metadata
 
 
 def run_migrations_offline():
-    context.configure(url=str(resolve_database_url()), target_metadata=target_metadata,
+    context.configure(url=resolve_database_url().render_as_string(hide_password=False), target_metadata=target_metadata,
                       literal_binds=True, dialect_opts={"paramstyle": "named"}, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
@@ -20,7 +20,7 @@ def run_migrations_offline():
 
 def run_migrations_online():
     section = config.get_section(config.config_ini_section) or {}
-    section["sqlalchemy.url"] = str(resolve_database_url())
+    section["sqlalchemy.url"] = resolve_database_url().render_as_string(hide_password=False)
     connectable = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
