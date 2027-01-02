@@ -62,6 +62,9 @@ def create_project(engine, payload: dict) -> dict:
     if not repository_url:
         raise WorkspaceValidationError("GitHub 仓库地址不能为空")
     repository = inspect_repository(repository_url, branch or None)
+    expected_head_sha = str(payload.get("expected_head_sha") or "").strip()
+    if expected_head_sha and expected_head_sha != repository["head_sha"]:
+        raise WorkspaceValidationError("所选分支在识别后发生了变化，请重新识别仓库后再登记")
     if not repository["external_repository_id"] or len(repository["head_sha"]) != 40:
         raise WorkspaceValidationError("GitHub 未返回有效仓库 ID 或 Commit SHA")
 
