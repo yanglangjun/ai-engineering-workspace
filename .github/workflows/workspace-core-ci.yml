@@ -1,0 +1,61 @@
+name: Workspace Core and Web CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/workspace-core/**"
+      - "src/**"
+      - "package.json"
+      - "vite.config.ts"
+      - ".github/workflows/workspace-core-ci.yml"
+  pull_request:
+    paths:
+      - "backend/workspace-core/**"
+      - "src/**"
+      - "package.json"
+      - "vite.config.ts"
+      - ".github/workflows/workspace-core-ci.yml"
+
+jobs:
+  workspace-core:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: workspace_test
+          POSTGRES_PASSWORD: workspace_test
+          POSTGRES_DB: ai_engineering_workspace
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U workspace_test -d ai_engineering_workspace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend/workspace-core
+    env:
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://workspace_test:workspace_test@127.0.0.1:5432/ai_engineering_workspace
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: python -m compileall -q src migrations
+      - run: alembic upgrade head
+      - run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npm run build
