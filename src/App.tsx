@@ -159,7 +159,7 @@ function Projects({ projects, onSave, onDelete, serviceError }: {
       setEditingId(null);
       setForm(emptyProjectForm);
       setLookupState("idle");
-      setNotice(editingId ? "项目修改已保存到 QEP。" : "项目已克隆并保存到 QEP 本地项目库。");
+      setNotice(editingId ? "项目修改已保存到 QEP。" : "测试项目已克隆并保存到 QEP。");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "保存项目失败");
     } finally {
@@ -168,20 +168,20 @@ function Projects({ projects, onSave, onDelete, serviceError }: {
   };
 
   const remove = async (project: Project) => {
-    if (!window.confirm("确定从 QEP 项目库中移除该项目吗？本地 Git 工作副本会保留，不会删除源仓库。")) return;
+    if (!window.confirm("确定从 QEP 测试项目列表中移除该项目吗？本地 Git 工作副本会保留，不会删除源仓库。")) return;
     setError("");
     try {
       await onDelete(project.id);
-      setNotice("项目注册已移除；本地工作副本已保留。");
+      setNotice("QEP 测试项目注册已移除；本地工作副本已保留。");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "移除项目失败");
     }
   };
 
   return <>
-    <PageHeading eyebrow="WORKSPACE / PROJECTS" title="项目管理" description="项目记录由 QEP 本地数据库持久化。通过 QEP 的 Git 凭据访问仓库，支持私有仓库、分支识别和技术栈检测。" />
+    <PageHeading eyebrow="WORKSPACE / PROJECTS" title="测试项目" description="为 QEP 测试与质量流程注册代码仓库，并维护其测试工作副本。Workspace 软件项目身份由 Workspace Core 独立管理。" />
     {serviceError && <div className="connection-banner error-banner">{serviceError}</div>}
-    <section className="section-block project-toolbar"><div><h2>已注册项目</h2><p className="muted">项目元数据保存在 QEP SQLite 数据库；Git 工作副本由 QEP 管理。</p></div><button className="primary-button" type="button" onClick={openCreate}>＋ 注册项目</button></section>
+    <section className="section-block project-toolbar"><div><h2>已登记测试项目</h2><p className="muted">QEP 管理测试项目注册与本地 Git 工作副本；这里不替代 Workspace Core 的软件项目主数据。</p></div><button className="primary-button" type="button" onClick={openCreate}>＋ 注册项目</button></section>
     {notice && <div className="connection-banner success-banner">{notice}</div>}
     {projects.length === 0 ? <div className="empty-panel"><span>▦</span><h2>还没有注册项目</h2><p>添加 GitHub 仓库地址，工作台会读取分支并识别主要语言，保存时由 QEP 克隆项目。</p><button className="secondary-button" type="button" onClick={openCreate}>注册第一个项目</button></div> : <div className="project-list">
       {projects.map((project) => <article className="project-card" key={project.id}>
