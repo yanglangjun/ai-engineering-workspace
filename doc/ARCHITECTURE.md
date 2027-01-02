@@ -1,167 +1,125 @@
-# Frontend Architecture
+# AI Engineering Workspace Architecture
 
 ## 1. Architectural position
 
-This repository owns the single user-facing frontend of AI Engineering Workspace. The frontend is not a thin shell around the testing engine. It is the common application in which testing, development, and eventually requirements experiences coexist.
+AI Engineering Workspace is one product with a unified React web application and a Workspace Core backend in this repository. They are separate applications with an explicit API boundary; they are not a frontend-only repository and they do not share runtime code or database entities.
 
-The frontend presents workflows and coordinates backend capabilities. It does not own domain rules or duplicate backend business logic.
+The product is based on software project lifecycle management, with project engineering knowledge as its core accumulating asset and engineering measurement and strategy optimization as long-term capabilities. Runtime behavior does not depend on an LLM.
 
-The architecture serves the product's **Personal Team** mission: a human owner combines AI capabilities and software tools to perform work across the software lifecycle. The frontend should make those capabilities understandable, controllable, and traceable rather than expose a collection of disconnected agents.
-
-## 2. Frontend technology baseline
-
-The approved frontend baseline is:
-
-- React + TypeScript for the application UI and type system.
-- Vite for local development, bundling, and frontend build tooling.
-- React Router for client-side routing.
-- TanStack Query for server-state fetching, caching, synchronization, and mutations.
-- shadcn/ui for the shared component foundation, with Tailwind CSS for styling and design tokens.
-- Vitest for unit/component tests and Playwright for browser-level acceptance tests.
-- Zustand only when a concrete cross-route client-state need justifies it; do not add it by default.
-
-This is a client-rendered application backed by professional backend APIs. Next.js is not the selected baseline: server rendering, SEO, and a Next.js-owned server layer are not current product requirements. Revisit that decision only if product requirements materially change.
-
-shadcn/ui components are owned as source within this repository. Establish shared wrappers and conventions where consistency is needed; avoid copying ad hoc variants across domain modules. Use specialist libraries for capabilities that shadcn/ui does not provide by itself, such as advanced data grids, charts, code editing, or workflow visualization, and document those choices when introduced.
-
-## 3. Logical architecture
+## 2. System context
 
 ```text
-AI Engineering Workspace
+AI Engineering Workspace repository
 |
-+-- Unified Frontend (this repository)
++-- React Web
 |   +-- Workspace shell and navigation
-|   +-- Human control and project context
-|   +-- Shared interaction and UI foundations
-|   +-- Capability-oriented work surfaces
-|   |   +-- Requirements (initially ChatGPT Web; future module)
-|   |   +-- Development collaboration
-|   |   +-- Testing and Quality
-|   +-- Cross-domain traceability and evidence
-|   +-- AI/tool activity and decision provenance
+|   +-- Software Project experience
+|   +-- Project Knowledge experience
+|   +-- Future Project Management experience
+|   +-- QEP and QE Collaboration integration surfaces
 |
-+-- API and integration boundary
-|
-+-- Professional capabilities
-|   +-- Testing and Quality Engine: quality-engineering-platform
-|   +-- Development Collaboration Engine: -qe-collaboration
-|   +-- Requirements capability (initially ChatGPT Web)
-|
-+-- Local-first execution and shared coordination
-    +-- Participant-owned WSL/Linux workspaces and test environments
-    +-- GitHub as the current shared code-hosting center
-    +-- Task, event, handoff, and identity contracts
-    +-- Evidence references and audit trail
-    +-- User-managed AI tools and model API configuration
++-- Workspace Core API
+    +-- Software Project
+    +-- Project Repository
+    +-- Repository Baseline
+    +-- Analysis Run and Snapshot
+    +-- Project Knowledge
+    +-- Engineering Risk Signal
+
+External domain systems
++-- quality-engineering-platform: testing and quality authority
++-- -qe-collaboration: development collaboration and execution coordination
 ```
 
-This is a logical architecture, not a mandate to deploy every box as a separate microservice. Deployment topology and data ownership remain with the relevant backend design. The current product does not require a central cloud execution plane.
+## 3. Application and backend boundaries
 
-## 4. Frontend responsibilities
+### React Web
 
-The frontend owns the unified application shell, navigation, layouts, interaction conventions, project-context presentation, shared UI components and design tokens, frontend state, domain-module presentation, API client integration, frontend-facing error handling, cross-domain views assembled from documented contracts, and display of execution status and evidence.
+The frontend owns the application shell, navigation, user interaction, frontend state, API clients, and presentation of Workspace and integrated external-domain capabilities.
 
-It should help the human understand and control work: who or what is responsible, what is proposed, what is running, what actually completed, what evidence exists, and which decisions require human authorization.
+The frontend must not connect directly to PostgreSQL, hold authoritative business rules, or persist canonical project state in browser storage.
 
-The frontend does not own canonical business rules, authoritative task/test/defect/requirements state, secret credentials, AI execution or CI orchestration, or final authorization for sensitive backend actions.
+The existing baseline is React + TypeScript + Vite. Domain screens should be organized by capability and consume documented API contracts.
 
-## 5. Module boundaries
+### Workspace Core
 
-The codebase should be organized around a shared workspace foundation and domain-oriented modules.
+Workspace Core is a modular monolith. It owns the authoritative state for:
 
-- app/: application bootstrap and route composition.
-- core/: cross-cutting frontend foundations.
-- layouts/: workspace layouts.
-- components/: shared application components and shadcn/ui-based wrappers.
-- modules/testing/: testing and quality experiences.
-- modules/development/: development collaboration experiences.
-- modules/requirements/: reserved for a future requirements experience.
-- services/: API clients and integration adapters.
-- types/: shared frontend types and contract types.
-- tests/: frontend test suites.
+- Software Project identity and lifecycle.
+- Project Repository associations.
+- Immutable Repository Baselines.
+- Analysis Runs and Analysis Snapshots.
+- Project Knowledge, Claim Versions, Evidence relationships, Reviews, and publication state.
+- Engineering Risk Signals.
 
-This is a target organizational model, not a requirement to create empty directories before they are needed. Avoid premature abstraction. Organize around user workflows and capability boundaries, not around a proliferation of agent-specific modules.
+The first vertical slice implements project registration, GitHub repository inspection, and initial baseline creation. Source cloning and code analysis are not part of that slice.
 
-## 6. Integration model
+Backend baseline:
 
-The frontend communicates with backend capabilities through explicit, documented API contracts.
+- Python 3.11+.
+- SQLAlchemy Core.
+- psycopg 3.
+- Alembic migrations.
+- Explicit PostgreSQL transactions.
+- A small standard-library HTTP server for the initial local API; do not introduce another web framework without a demonstrated need.
 
-- Keep transport and backend-specific details behind service/adaptor boundaries.
-- Do not let UI components depend directly on backend database schemas.
-- Do not assume all engines share one database or one deployment.
-- Handle unavailable engines and partial data as explicit UI states.
-- Authentication and authorization must be enforced by trusted backend boundaries; frontend route guards are not security controls.
-- Treat event notifications as signals to reconcile with authoritative backend state.
-- Reuse the user's existing AI tools and endpoints where practical; do not introduce a model-routing backend merely to wrap the current ChatGPT Web and Claude Code workflow.
+The backend can be run and deployed independently of the frontend. All frontend/backend communication uses versioned, explicit HTTP contracts.
 
-An API gateway or BFF may be introduced if justified. It is not a prerequisite for the first frontend milestone.
+## 4. Persistence boundaries
 
-## 7. Shared identity and traceability
+Workspace Core uses PostgreSQL as its authoritative business store.
 
-The workspace should progressively support stable identifiers and links for projects, requirements, acceptance criteria, tasks, code changes, commits, pull requests, test assets, test runs, defects, findings, evidence, and acceptance decisions.
+Workspace and QEP may use the same PostgreSQL server/service, but must use separate databases:
 
-The frontend should consume canonical identifiers and relationships from owning services or an explicitly defined integration contract. It must not invent authoritative cross-engine state locally.
+- Workspace database: ai_engineering_workspace.
+- QEP database: owned and configured by QEP.
 
-A defect-to-root-cause path may connect a defect to test evidence, code changes, tasks, and requirements. AI root-cause analysis is a hypothesis until verified; the interface must distinguish suggested relationships from confirmed ones.
+They must not share tables, schemas as a substitute for ownership, SQLAlchemy metadata, migration histories, or direct database access. Each system owns its migrations, backups, connection settings, and authoritative state.
 
-## 8. Status and evidence semantics
+Workspace Core reads its connection from WORKSPACE_DATABASE_URL and requires the postgresql+psycopg driver and the dedicated Workspace database name. It must not silently fall back to SQLite, JSON files, or browser storage.
 
-Do not collapse task status, code-change status, test execution status, quality assessment status, and independent acceptance status into one generic field.
+Large immutable artifacts may later use controlled artifact storage; PostgreSQL remains authoritative for identities, lifecycle state, relationships, and integrity metadata.
 
-Execution outcomes should distinguish PASS, FAIL, BLOCKED, and SKIPPED. A commit does not imply tests passed; tests passing does not imply independent acceptance passed.
+## 5. External domain integration
 
-When presenting an AI conclusion, show its provenance and associated evidence where available. Do not display an unverified AI interpretation as an authoritative fact.
+### QEP
 
-## 9. Local-first and multi-person collaboration
+quality-engineering-platform owns Test Run, Test Result, Defect, Quality Assessment, verification evidence, and human quality decisions.
 
-Local execution is participant-owned. Each participant may use an independent computer, WSL/Linux environment, working tree, credentials, model API configuration, and test environment. Development, builds, tests, and local verification should run locally by default.
+Workspace Software Project is the authoritative project identity. QEP retains its own qep_project_id and associates it with Workspace project_id through an explicit mapping or API contract. QEP's project registry must not become the Workspace project database.
 
-Collaboration shares coordination information rather than centralizing execution. Shared records may include project identity, task ownership, task status, dependencies, GitHub issue/commit/pull-request references, verification summaries, evidence references, and human decisions.
+### QE Collaboration
 
-Architectural implications:
+-qe-collaboration owns collaboration tasks, execution records, handoffs, and coordination state. Workspace may reference these records but does not become their authoritative owner.
 
-- Do not require a shared working tree or shared local filesystem.
-- Do not require a central server to execute every build or test.
-- Do not automatically upload all local logs, source files, credentials, or environment data.
-- Give tasks and execution records explicit participant/worker ownership and stable identifiers.
-- Isolate participant-local execution state; synchronize only the agreed collaboration result and evidence references.
-- Handle concurrent claims, duplicate verification, stale updates, and conflicting results explicitly. Prefer append-only execution/verification records and deterministic conflict rules over last-write-wins replacement.
-- A participant may independently verify a commit; multiple results should remain attributable and distinguishable rather than overwrite one another.
+### Integration rules
 
-The exact synchronization and conflict-resolution contracts belong to -qe-collaboration and should be defined before implementing multi-user workflows.
+- Use stable identifiers and explicit API/event contracts.
+- Do not share business databases.
+- Do not duplicate authoritative state.
+- Do not turn Workspace Evidence into a universal cross-system data object.
+- Preserve source-system identity and provenance for all imported facts.
 
-## 10. Current integration and runtime constraints
+## 6. Engineering principles
 
-The current product baseline is intentionally narrow:
+1. Preserve domain boundaries even when components run on one machine.
+2. Keep the platform useful without an LLM provider.
+3. Preserve immutable source baselines and historical analysis.
+4. Separate observed facts, inferred interpretations, human confirmation, review decisions, and publication.
+5. Make state transitions deterministic and testable.
+6. Prefer a modular monolith over premature microservices.
+7. Keep local execution and user-managed credentials outside browser code.
+8. Treat database migrations and recovery as part of the feature, not later cleanup.
 
-- GitHub is the only code-hosting integration target. Do not add GitLab or generic local-repository hosting adapters to the current scope.
-- ChatGPT Web and Claude Code are the current AI work endpoints. The model/API configured underneath Claude Code may change; the collaboration contract should not depend on a particular model vendor.
-- WSL/Linux is the current local execution environment for Claude Code and related development/verification workflows.
-- Core product workflows should work without a cloud server. Hosted services may be considered later only when a concrete need justifies their cost and operational burden.
-- The current workflow uses the user's existing ChatGPT Web access through an external link; it does not require ChatGPT API access or a separately operated model gateway. The first integration does not add separate ChatGPT role pages or a replacement chat interface.
-- Keep deterministic state management, task transitions, event handling, commit association, repeatable checks, and evidence indexing in software rather than spending tokens on avoidable model calls.
+## 7. First vertical slice acceptance
 
-These constraints describe the current product model. Any expansion must be driven by demonstrated user needs, not speculative generality.
+The first slice is complete only when a user can:
 
-## 11. Security and open-source boundary
+1. Enter a credential-free GitHub HTTPS repository URL.
+2. Inspect repository metadata and available branches through Workspace Core.
+3. Select a branch and see its current full Commit SHA.
+4. Register a Software Project.
+5. Persist Software Project, Project Repository, and Repository Baseline in one PostgreSQL transaction.
+6. Reload the page and see the persisted project and exact baseline SHA.
 
-This repository is public. Never commit secrets, private customer data, production records, or internal credentials.
-
-Public API schemas and example configuration are appropriate. Environment-specific access tokens and private operational configuration are not. Use environment variable templates with non-secret placeholders.
-
-The frontend may be open source while backend engines, deployments, data, or hosted services have different visibility and licensing.
-
-## 12. Architecture decision test
-
-For a proposed architectural component or integration, evaluate whether it expands an individual's end-to-end delivery capability, whether it reuses existing tools before duplicating them, whether it preserves local execution and independent participant environments, whether its coordination data has clear ownership and conflict semantics, and whether its ongoing token, infrastructure, and maintenance costs are justified.
-
-Do not introduce distributed infrastructure, generic provider adapters, agent registries, or autonomous orchestration layers without a concrete workflow that needs them.
-
-
-## 13. Current AI workflow and integration boundary
-
-ChatGPT Web is the primary design/development collaborator. The first Workspace integration is an official external link opened in a new tab; the frontend does not embed or replace ChatGPT's chat UI, inject prompts into its session, require ChatGPT API access, or create separate ChatGPT role pages. Context continuity is provided through versioned Git artifacts and generated startup packages, with explicit user handoff into ChatGPT Web.
-
-Claude Code is reserved for independent AI-assisted testing and acceptance. QEP initiates a test task manually; QE Collaboration coordinates it; qe-monitor runs the local Agent runtime and returns evidence. The task's four essential inputs are repository address, branch name, target commit SHA, and snapshotted test prompt. The exact commit SHA is authoritative for checkout.
-
-The workspace coordinates the complete human-in-the-loop workflow but must not claim direct programmatic control over ChatGPT Web. See [AI Development and Quality Workflow](AI_DEVELOPMENT_AND_QUALITY_WORKFLOW.md).
+If the branch head changes between inspection and registration, the backend must reject the stale submission and require re-inspection. The persisted SHA, not the branch name, is the immutable source identity.
