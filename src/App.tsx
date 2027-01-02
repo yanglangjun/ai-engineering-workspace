@@ -14,13 +14,15 @@ import {
   type IndependentVerification,
 } from "./services/qep";
 import type { Project } from "./types/project";
+import WorkspaceProjects from "./modules/projects/WorkspaceProjects";
 
 const CHATGPT_URL = "https://chatgpt.com/";
 const QEP_URL = "https://github.com/yanglangjun/quality-engineering-platform";
 
 const navigation = [
   { to: "/", label: "研发概览", icon: "◫", end: true },
-  { to: "/projects", label: "项目管理", icon: "▦" },
+  { to: "/workspace-projects", label: "软件项目", icon: "▦" },
+  { to: "/projects", label: "测试项目", icon: "◇" },
   { to: "/quality", label: "测试与质量", icon: "◇" },
   { to: "/collaboration", label: "研发协作", icon: "⌘" },
 ];
@@ -430,7 +432,7 @@ export default function App() {
     </aside>
     <main className="main-area">
       <div className="topbar"><div className="breadcrumb">工作台 <span>/</span> {current?.label ?? "页面"}</div><div className="topbar-actions"><span className="local-indicator"><i /> {serviceReady ? "QEP 已连接" : "QEP 未连接"}</span><a className="chat-link" href={CHATGPT_URL} target="_blank" rel="noopener noreferrer">ChatGPT <span aria-hidden="true">↗</span></a></div></div>
-      <div className="content"><Routes><Route path="/" element={<Overview projectCount={projects.length} serviceReady={serviceReady} />} /><Route path="/projects" element={<Projects projects={projects} onSave={saveProject} onDelete={removeProject} serviceError={serviceReady ? "" : serviceError} />} /><Route path="/quality" element={<Quality projects={projects} />} /><Route path="/collaboration" element={<Collaboration />} /><Route path="*" element={<NotFound />} /></Routes>
+      <div className="content"><Routes><Route path="/" element={<Overview projectCount={projects.length} serviceReady={serviceReady} />} /> <Route path="/workspace-projects" element={<WorkspaceProjects />} /><Route path="/projects" element={<Projects projects={projects} onSave={saveProject} onDelete={removeProject} serviceError={serviceReady ? "" : serviceError} />} /><Route path="/quality" element={<Quality projects={projects} />} /><Route path="/collaboration" element={<Collaboration />} /><Route path="*" element={<NotFound />} /></Routes>
         <footer>AI ENGINEERING WORKSPACE <span>PERSONAL TEAM · HUMAN IN CONTROL</span></footer>
       </div>
     </main>
